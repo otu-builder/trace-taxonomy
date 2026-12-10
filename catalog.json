@@ -1,0 +1,4 @@
+{
+  "schema": 1,
+  "packs": [{"id": "inat-fungi-genus", "version": 1, "schemaVersion": 1, "taxonomySnapshot": "2026-09-01", "coverage": [{"rootTaxonId":47170,"rootTaxonName":"Fungi","detailLevel":"genus"}], "descriptorUrl": "https://github.com/otu-builder/trace-taxonomy/releases/download/taxonomy-2026-09-01/trace-fungi-genus-2026-09-01.descriptor.json"}]
+}

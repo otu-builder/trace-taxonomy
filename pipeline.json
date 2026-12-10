@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "sourceUrl": "https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip",
+  "builderRepository": "otu-builder/field-survey-app",
+  "builderCommit": "b0c1f2b79687c2167eab53137d1a56fa23f38694",
+  "python": "3.12.14",
+  "node": "24.20.0",
+  "recipe": {"id": "inat-fungi-genus", "name": "iNaturalist Fungi through genera", "schemaVersion": 1, "coverage": ["47170:genus"]}
+}
