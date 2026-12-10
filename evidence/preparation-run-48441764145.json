@@ -1,0 +1,19 @@
+{
+  "apiUrl": "https://api.github.com/repos/otu-builder/trace-taxonomy/actions/runs/48441764145",
+  "conclusion": "success",
+  "event": "workflow_dispatch",
+  "evidenceSource": "Authenticated GitHub Actions REST API; verified against approved run pins before committing",
+  "head_branch": "main",
+  "head_repository": {
+    "full_name": "otu-builder/trace-taxonomy"
+  },
+  "head_sha": "50006d9ec8a9ae38e53270f474bc95df89882e6d",
+  "id": 48441764145,
+  "path": ".github/workflows/taxonomy.yml",
+  "repository": {
+    "full_name": "otu-builder/trace-taxonomy"
+  },
+  "run_attempt": 1,
+  "status": "completed",
+  "workflow_id": 447722155
+}

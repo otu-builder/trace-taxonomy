@@ -1,6 +1,6 @@
 """Publish only the independently approved original preparation; never build taxonomy."""
 from __future__ import annotations
-import argparse, json, os, shutil, stat, urllib.request, zipfile
+import argparse, json, os, re, shutil, stat, urllib.request, zipfile
 from pathlib import Path
 import pipeline as p
 from github_backend import GitHubBackend, SafeRedirect
@@ -68,12 +68,36 @@ def download(backend, artifact_id, target, expected):
             total += len(chunk); p.check(total <= expected['bytes'], 'Artifact exceeds approved size'); out.write(chunk)
     p.check(target.stat().st_size == expected['bytes'] and p.digest(target) == expected['sha256'], 'Downloaded artifact changed')
 
-def acquire(backend, destination, approval, downloader=download, retained=None):
-    verify_run(backend.request(f"/actions/runs/{approval['runId']}"), approval)
+def verify_saved_run(approval):
+    evidence = p.ROOT / 'evidence/preparation-run-48441764145.json'
+    p.check(p.sha(p.canonical(p.read(evidence))) == approval['runEvidenceSha256'], 'Preserved run identity changed')
+    verify_run(p.read(evidence), approval)
+
+def download_retained(backend, commit, name, target, expected):
+    # Fixed repository/path and an immutable Git commit, never a caller-supplied URL.
+    request = urllib.request.Request(backend.base + f'/contents/retained-evidence/{name}.zip?ref={commit}',
+        headers={'Authorization': 'Bearer ' + backend.token, 'Accept': 'application/vnd.github.raw+json'})
+    with urllib.request.build_opener(SafeRedirect()).open(request, timeout=90) as response, target.open('xb') as out:
+        total = 0
+        while chunk := response.read(p.CHUNK):
+            total += len(chunk); p.check(total <= expected['bytes'], 'Retained artifact exceeds approved size'); out.write(chunk)
+    p.check(target.stat().st_size == expected['bytes'] and p.digest(target) == expected['sha256'], 'Retained artifact changed')
+
+def acquire(backend, destination, approval, downloader=download, retained=None,
+            retained_commit=None, retained_approved=False, retained_downloader=download_retained):
+    p.check(not (retained is not None and retained_commit is not None), 'Choose one retained source')
+    if retained_commit is not None:
+        p.check(retained_approved is True and re.fullmatch('[0-9a-f]{40}', retained_commit), 'Explicit retained evidence approval and exact commit required')
+    if retained is not None or retained_commit is not None:
+        verify_saved_run(approval)
+    else:
+        verify_run(backend.request(f"/actions/runs/{approval['runId']}"), approval)
     destination.mkdir(parents=True, exist_ok=False)
     for name, expected in approval['artifacts'].items():
         target = destination / (name + '.zip')
-        if retained is None:
+        if retained_commit is not None:
+            retained_downloader(backend, retained_commit, name, target, expected)
+        elif retained is None:
             metadata = backend.request(f"/actions/artifacts/{expected['id']}")
             verify_artifact(metadata, name, expected, approval)
             downloader(backend, expected['id'], target, expected)
@@ -91,6 +115,8 @@ def acquire(backend, destination, approval, downloader=download, retained=None):
     p.validate_zip(source / 'source.zip')
     verify_prepared(work, approval)
     (destination / 'approval.json').write_bytes(p.canonical(approval))
+    if 'runEvidenceSha256' in approval:
+        shutil.copyfile(p.ROOT / 'evidence/preparation-run-48441764145.json', destination / 'preparation-run.json')
     return work
 
 def policy_reader(env):
@@ -136,12 +162,15 @@ def main():
     parser = argparse.ArgumentParser(); parser.add_argument('command', choices=['validate', 'publish'])
     parser.add_argument('--run-id', required=True); parser.add_argument('--destination', required=True)
     parser.add_argument('--retained', help='Previously retained original artifact ZIPs; exact approved hashes still required')
+    parser.add_argument('--retained-commit', default=os.environ.get('RETAINED_EVIDENCE_COMMIT') or None)
+    parser.add_argument('--approve-retained', action='store_true', default=os.environ.get('APPROVE_RETAINED_EVIDENCE') == 'true')
     args = parser.parse_args(); approval = p.read(APPROVAL); require_dispatch(os.environ, args.run_id, approval)
     backend = GitHubBackend(p.REPOSITORY, os.environ['GITHUB_TOKEN'])
     if args.command == 'publish':
         p.check(os.environ.get('TAXONOMY_PUBLISH_ENABLED') == 'true', 'Publication repository opt-in required')
         verify_settings(backend, policy_reader(os.environ))
-    work = acquire(backend, Path(args.destination), approval, retained=args.retained)
+    work = acquire(backend, Path(args.destination), approval, retained=args.retained,
+                   retained_commit=args.retained_commit, retained_approved=args.approve_retained)
     if args.command == 'publish':
         plan = verify_prepared(work, approval)
         print(p.publish(work, PublicationBackend(backend.token, plan)))

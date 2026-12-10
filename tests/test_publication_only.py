@@ -175,7 +175,7 @@ class PublicationOnlyTests(unittest.TestCase):
         b=Mock();b.request.return_value=self.run
         work=q.acquire(b,self.root/'recovered',a,retained=retained)
         self.assertEqual(q.verify_prepared(work,a)['tag'],a['tag'])
-        b.request.assert_called_once_with('/actions/runs/'+str(a['runId']))
+        b.request.assert_not_called()
     def test_approved_assets_and_candidate_cannot_change(self):
         a,raw=self.fixture();work=q.acquire(self.backend_fixture(a),self.root/'full',a,downloader=lambda backend,id,target,e:target.write_bytes(raw[id]))
         plan=q.p.read(work/'result.json')
@@ -186,5 +186,46 @@ class PublicationOnlyTests(unittest.TestCase):
             with self.assertRaises(q.p.PipelineError):q.verify_prepared(work,a)
         (work/'result.json').write_bytes(q.p.canonical(plan));(work/'first/pack.json').write_bytes(b'changed')
         with self.assertRaises(q.p.PipelineError):q.verify_prepared(work,a)
+
+    def test_preserved_run_identity_hash(self):
+        q.verify_saved_run(self.a)
+        bad={**self.a,'runEvidenceSha256':'0'*64}
+        with self.assertRaises(q.p.PipelineError):q.verify_saved_run(bad)
+    def test_remote_retained_when_original_run_and_artifacts_are_unavailable(self):
+        a,raw=self.fixture();b=Mock();b.request.side_effect=AssertionError('Original metadata unavailable')
+        def transfer(backend,commit,name,target,e):
+            self.assertEqual(commit,'a'*40);target.write_bytes(raw[a['artifacts'][name]['id']])
+        with patch.object(q.p,'build',side_effect=AssertionError('No regeneration')),patch.object(q.p,'prepare',side_effect=AssertionError('No preparation')):
+            work=q.acquire(b,self.root/'remote',a,retained_commit='a'*40,retained_approved=True,retained_downloader=transfer)
+        self.assertEqual(q.verify_prepared(work,a)['tag'],a['tag']);b.request.assert_not_called()
+    def test_retained_commit_requires_separate_explicit_consent(self):
+        for commit,consent in [('a'*40,False),('main',True),('../other',True),('A'*40,True)]:
+            with self.subTest(commit=commit,consent=consent),self.assertRaises(q.p.PipelineError):
+                q.acquire(Mock(),self.root/'rejected',self.a,retained_commit=commit,retained_approved=consent)
+        self.assertFalse((self.root/'rejected').exists())
+    def test_remote_retained_tampering_rejected(self):
+        a,raw=self.fixture()
+        with self.assertRaises(q.p.PipelineError):q.acquire(Mock(),self.root/'bad',a,retained_commit='a'*40,retained_approved=True,
+            retained_downloader=lambda b,c,n,t,e:t.write_bytes(b'wrong'))
+    def test_original_artifact_expiration_does_not_silently_fallback(self):
+        b=Mock();m=self.metadata();m['expired']=True;b.request.side_effect=[self.run,m]
+        with self.assertRaises(q.p.PipelineError):q.acquire(b,self.root/'expired',self.a)
+    def test_original_missing_metadata_remains_closed(self):
+        b=Mock();b.request.side_effect=OSError('unavailable')
+        with self.assertRaises(OSError):q.acquire(b,self.root/'missing',self.a)
+        self.assertFalse((self.root/'missing').exists())
+    def test_remote_retained_transport_is_fixed_and_bounded(self):
+        data=b'original-zip';response=Mock();response.__enter__=Mock(return_value=io.BytesIO(data));response.__exit__=Mock(return_value=False)
+        opener=Mock();opener.open.return_value=response
+        b=Mock();b.base='https://api.github.com/repos/otu-builder/trace-taxonomy';b.token='synthetic-only'
+        with patch.object(q.urllib.request,'build_opener',return_value=opener):
+            q.download_retained(b,'a'*40,'validated-taxonomy',self.root/'download.zip',{'bytes':len(data),'sha256':q.p.sha(data)})
+        req=opener.open.call_args.args[0]
+        self.assertEqual(req.full_url,b.base+'/contents/retained-evidence/validated-taxonomy.zip?ref='+'a'*40)
+        self.assertEqual((self.root/'download.zip').read_bytes(),data)
+    def test_both_workflow_jobs_receive_retained_scope(self):
+        text=(q.p.ROOT/'.github/workflows/publish-approved.yml').read_text()
+        self.assertEqual(text.count('RETAINED_EVIDENCE_COMMIT: ${{ inputs.retained_evidence_commit }}'),2)
+        self.assertEqual(text.count('APPROVE_RETAINED_EVIDENCE: ${{ inputs.approve_retained_evidence }}'),2)
 
 if __name__=='__main__':unittest.main()

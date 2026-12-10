@@ -77,10 +77,10 @@ no workflow has been dispatched during implementation.
 
 To validate retained originals without publication, import publication_only.acquire
 with retained=<folder> and a read-only GitHubBackend. Exact original archive hashes
-are still mandatory, and the original successful run identity is checked online.
+are still mandatory, and a hash-pinned, reviewed preparation-run identity record is checked locally.
 The CLI supports --retained <folder> as an explicit recovery source. Its publish
 command still requires manual-main dispatch context, repository opt-in and settings.
-Using this option in a future workflow requires a reviewed retained-artifact handoff;
+The workflow now supplies the equivalent commit-pinned retained handoff described below;
 never substitute regenerated or re-zipped artifacts.
 
 If upload fails, reuse identical work. If release publication succeeds but public
@@ -95,3 +95,50 @@ part of this local checkpoint. Keep the daily schedule disabled until an explici
 approved first publication and public readback have been verified.
 
 Permission reference: https://docs.github.com/en/rest/repos/repos#check-if-immutable-releases-are-enabled-for-a-repository
+
+## Retained-evidence handoff after original GitHub retention
+
+The runner cannot access a Windows folder. No evidence is uploaded by this PR.
+After separate approval, use a local staging directory/checkout on a dedicated
+`evidence/approved-preparation-48441764145` branch in this SAME repository. Copy the
+two original ZIP files, byte-for-byte, to:
+
+    retained-evidence/validated-taxonomy.zip
+    retained-evidence/pinned-upstream-source.zip
+
+Verify their approved lengths/hashes before committing and pushing that evidence
+branch. Do not merge it to main, add workflows, regenerate, re-zip, or create a
+release. Publishing that evidence branch requires separate authorization. These
+are public taxonomy inputs; no secrets or scientific observations belong there.
+This introduces about 82 MB of Git object storage if used; retain the evidence
+branch/commit so Git garbage collection cannot remove it. Both files are below
+GitHub's 100 MiB per-file limit. Git LFS pointer files are not accepted as evidence.
+
+Record and review the full 40-character commit SHA. In a later explicitly approved
+manual publication dispatch, supply `retained_evidence_commit=<exact SHA>` and
+`approve_retained_evidence=true`. Both validation and publication jobs receive these
+inputs. The existing environment reviewer must inspect the selected evidence SHA
+as well as the publication request. Blank commit retains the original Actions path;
+there is no silent fallback when that path is unavailable.
+
+The retained path uses GITHUB_TOKEN Contents: read to fetch only those fixed paths
+via GitHub's raw Contents API at the exact commit in this repository. It never
+checks out or executes code from the evidence branch, accepts no arbitrary URL,
+uses bounded downloads, and enforces the SAME original ZIP hashes before parsing.
+Wrong commits/files or changed content fail closed. Environment, policy-read token,
+opt-in, main-only checks, immutable release verification and atomic pointer update
+are unchanged. No new credential is needed for the handoff.
+
+`evidence/preparation-run-48441764145.json` preserves the sanitized successful run
+identity observed via authenticated GitHub API while available. Its canonical-JSON
+SHA-256 is pinned in approved-publication.json. Trust comes from that verification
+and review of this source commit; it is not a GitHub-signed attestation. Do not use
+identity data supplied by an evidence branch. The retained path checks this record
+without calling the original run/artifact metadata endpoints, so removal of that
+metadata does not prevent recovery. Original-artifact mode still checks live metadata.
+The original ZIP digest pins bind the saved identity to the reviewed candidate.
+
+Keep the saved identity record and updated approval manifest with the independent
+local evidence backup. The unchanged ZIPs remain authoritative; do not replace the
+old originals. Live raw-Contents delivery of the large ZIP remains a deployment
+check; local tests mock HTTP and verify path, size/hash bounds and failure behavior.
