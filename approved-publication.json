@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "repository": "otu-builder/trace-taxonomy",
+  "runId": 48441764145,
+  "runAttempt": 1,
+  "workflowId": 447722155,
+  "headSha": "50006d9ec8a9ae38e53270f474bc95df89882e6d",
+  "tag": "fungi-genus-v2-d45f19173a38cf35",
+  "taxonCount": 7658,
+  "sourceSha256": "e7901520bc36329dc3f8f24fb9175b729b832252576e8e619ce4cd28271b2961",
+  "artifacts": {
+    "validated-taxonomy": {
+      "id": 16352034616,
+      "bytes": 227743,
+      "sha256": "821ff838b13803bfd204945275200cb152f73f9de5054eceb4e7597f9292e6b1"
+    },
+    "pinned-upstream-source": {
+      "id": 16350914917,
+      "bytes": 81561366,
+      "sha256": "82859209227359760d9f8a54028cb21bcc3e4386cb8baa1740ebdcadf6b7d50f"
+    }
+  },
+  "assets": {
+    "pack.json": {
+      "length": 1274946,
+      "sha256": "c3065f83f2d308c621cd25e6aeee3d50aec4512383c3fd869df75ef11aa358c5"
+    },
+    "pack.descriptor.json": {
+      "length": 632,
+      "sha256": "901bf396895834c232bff2076342659234a0448215e7d73a4d210ebf3d32feeb"
+    },
+    "provenance.json": {
+      "length": 1229,
+      "sha256": "766a1bc04b2412fb6384b3ba3fc96cd6634d7b8bc1b34c41db9c9260013ad5b3"
+    }
+  },
+  "runEvidenceSha256": "fba985ae633292260b4448203d75722922a5898b24f0180e3809ecf2c2790185"
+}
