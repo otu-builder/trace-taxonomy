@@ -196,3 +196,10 @@ Phase 1 excludes requested-pack queue/API, push notifications, direct SQLite ass
 iOS discovery UI and EAS builds. Those remain separate reviewed phases.
 
 Machine-readable local measurements: `docs/capacity-2026-12-09.json`.
+
+## Phase 1B publication-only preparation
+
+See [publication-only safeguards and repository prerequisites](docs/publication-only.md).
+The first Linux preparation passed; this new workflow reuses its exact approved
+artifacts without generation. Publication settings, approval, push/merge and dispatch
+remain separate authorized steps; daily scheduling stays disabled.

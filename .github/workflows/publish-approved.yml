@@ -1,0 +1,62 @@
+name: Publish approved taxonomy preparation
+on:
+  workflow_dispatch:
+    inputs:
+      preparation_run_id:
+        description: Approved preparation run (48441764145 only)
+        required: true
+        type: string
+        default: '48441764145'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: trace-taxonomy-publication
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.14'
+      - name: Verify original approved preparation and preserve artifacts
+        run: python scripts/publication_only.py validate --run-id "$PREPARATION_RUN_ID" --destination retained
+        env:
+          PREPARATION_RUN_ID: ${{ inputs.preparation_run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approved-preparation-48441764145
+          path: retained/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && vars.TAXONOMY_PUBLISH_ENABLED == 'true'
+    environment: taxonomy-publication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.14'
+      - name: Revalidate original artifacts and publish only approved candidate
+        run: python scripts/publication_only.py publish --run-id "$PREPARATION_RUN_ID" --destination retained
+        env:
+          PREPARATION_RUN_ID: ${{ inputs.preparation_run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TAXONOMY_PUBLISH_ENABLED: ${{ vars.TAXONOMY_PUBLISH_ENABLED }}
+          TAXONOMY_POLICY_READ_TOKEN: ${{ secrets.TAXONOMY_POLICY_READ_TOKEN }}
