@@ -228,4 +228,34 @@ class PublicationOnlyTests(unittest.TestCase):
         self.assertEqual(text.count('RETAINED_EVIDENCE_COMMIT: ${{ inputs.retained_evidence_commit }}'),2)
         self.assertEqual(text.count('APPROVE_RETAINED_EVIDENCE: ${{ inputs.approve_retained_evidence }}'),2)
 
+    def test_local_retained_candidate_only_without_raw_source(self):
+        a,raw=self.fixture();retained=self.root/'candidate-only';retained.mkdir()
+        (retained/'validated-taxonomy.zip').write_bytes(raw[a['artifacts']['validated-taxonomy']['id']])
+        b=Mock();b.request.side_effect=AssertionError('Original source and metadata unavailable')
+        with patch.object(q.p,'validate_zip',side_effect=AssertionError('No upstream processing')):
+            work=q.acquire(b,self.root/'result',a,retained=retained)
+        self.assertEqual(q.verify_prepared(work,a)['tag'],a['tag'])
+        self.assertFalse((work.parent/'source').exists())
+        self.assertFalse((work.parent/'pinned-upstream-source.zip').exists())
+        result=q.p.read(work.parent/'verification.json')
+        self.assertEqual(result['sourceBytes'],'not_reverified_during_publication')
+        self.assertEqual(result['candidateIntegrity'],'verified_against_approved_hashes')
+        self.assertEqual(result['recordedSourceSha256'],a['sourceSha256'])
+    def test_remote_retained_never_requests_full_source(self):
+        a,raw=self.fixture();b=Mock();b.request.side_effect=AssertionError('No live metadata')
+        calls=[]
+        def transfer(backend,commit,name,target,e):
+            self.assertEqual(name,'validated-taxonomy');calls.append(name)
+            target.write_bytes(raw[e['id']])
+        q.acquire(b,self.root/'remote',a,retained_commit='a'*40,retained_approved=True,retained_downloader=transfer)
+        self.assertEqual(calls,['validated-taxonomy'])
+    def test_original_mode_never_requests_full_source(self):
+        a,raw=self.fixture();b=self.backend_fixture(a);calls=[]
+        def transfer(backend,id,target,e):
+            self.assertEqual(id,a['artifacts']['validated-taxonomy']['id']);calls.append(id);target.write_bytes(raw[id])
+        work=q.acquire(b,self.root/'original',a,downloader=transfer)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(q.p.read(work.parent/'verification.json')['preparationIdentity'],'live_github_run')
+        self.assertFalse(any('16350914917' in c.args[0] for c in b.request.call_args_list))
+
 if __name__=='__main__':unittest.main()

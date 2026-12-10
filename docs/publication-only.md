@@ -12,8 +12,10 @@ The existing preparation workflow and its disabled publishing job are unchanged.
 - Source SHA-256: e7901520bc36329dc3f8f24fb9175b729b832252576e8e619ce4cd28271b2961
 - Builder remains pinned to b0c1f2b79687c2167eab53137d1a56fa23f38694.
 
-approved-publication.json pins both original artifact IDs, compressed archive sizes
-and SHA-256 values, plus each release asset length/hash. The original full pack is
+approved-publication.json pins original artifact IDs, compressed archive sizes
+and SHA-256 values, plus each release asset length/hash. Publication consumes only
+the unchanged validated-taxonomy ZIP; the upstream-source pin is historical
+reproducibility metadata, not a required publication download. The original full pack is
 not committed. Any future candidate requires another reviewed approval change.
 
 ## Separate repository configuration and approval
@@ -47,12 +49,12 @@ rather than bypassing these checks.
 
 Publish approved taxonomy preparation accepts only preparation_run_id=48441764145.
 Validation verifies the successful original main run/attempt, expected workflow and
-repository, both archive hashes, source ZIP integrity/hash, exact artifact inventory,
+repository, the approved candidate ZIP hash, exact artifact inventory, recorded source hash,
 asset hashes, provenance, count, descriptor/schema, and recorded double-build equality.
 It does not regenerate taxonomy or rerun the iOS installer; its prior successful
 validation is bound by the pinned original provenance/archive hashes.
 
-Validation retains original ZIPs and extracted evidence as a 90-day Actions artifact
+Validation retains the original candidate ZIP and extracted evidence as a 90-day Actions artifact
 (subject to repository retention limits). Publication waits for environment approval,
 checks settings, and independently downloads/revalidates the original artifacts.
 It calls the existing publisher: recover/create draft, upload missing assets only,
@@ -101,18 +103,17 @@ Permission reference: https://docs.github.com/en/rest/repos/repos#check-if-immut
 The runner cannot access a Windows folder. No evidence is uploaded by this PR.
 After separate approval, use a local staging directory/checkout on a dedicated
 `evidence/approved-preparation-48441764145` branch in this SAME repository. Copy the
-two original ZIP files, byte-for-byte, to:
+original validated-taxonomy ZIP, byte-for-byte, to:
 
     retained-evidence/validated-taxonomy.zip
-    retained-evidence/pinned-upstream-source.zip
 
-Verify their approved lengths/hashes before committing and pushing that evidence
+Verify its approved length/hash before committing and pushing that evidence
 branch. Do not merge it to main, add workflows, regenerate, re-zip, or create a
 release. Publishing that evidence branch requires separate authorization. These
 are public taxonomy inputs; no secrets or scientific observations belong there.
-This introduces about 82 MB of Git object storage if used; retain the evidence
-branch/commit so Git garbage collection cannot remove it. Both files are below
-GitHub's 100 MiB per-file limit. Git LFS pointer files are not accepted as evidence.
+This introduces about 228 KB of compressed candidate evidence plus Git overhead;
+retain the evidence branch/commit so Git garbage collection cannot remove it. The
+candidate is below GitHub's per-file limit. Git LFS pointer files are not accepted as evidence.
 
 Record and review the full 40-character commit SHA. In a later explicitly approved
 manual publication dispatch, supply `retained_evidence_commit=<exact SHA>` and
@@ -121,10 +122,10 @@ inputs. The existing environment reviewer must inspect the selected evidence SHA
 as well as the publication request. Blank commit retains the original Actions path;
 there is no silent fallback when that path is unavailable.
 
-The retained path uses GITHUB_TOKEN Contents: read to fetch only those fixed paths
+The retained path uses GITHUB_TOKEN Contents: read to fetch only that fixed candidate path
 via GitHub's raw Contents API at the exact commit in this repository. It never
 checks out or executes code from the evidence branch, accepts no arbitrary URL,
-uses bounded downloads, and enforces the SAME original ZIP hashes before parsing.
+uses bounded downloads, and enforces the SAME approved candidate ZIP hash before parsing.
 Wrong commits/files or changed content fail closed. Environment, policy-read token,
 opt-in, main-only checks, immutable release verification and atomic pointer update
 are unchanged. No new credential is needed for the handoff.
@@ -140,5 +141,41 @@ The original ZIP digest pins bind the saved identity to the reviewed candidate.
 
 Keep the saved identity record and updated approval manifest with the independent
 local evidence backup. The unchanged ZIPs remain authoritative; do not replace the
-old originals. Live raw-Contents delivery of the large ZIP remains a deployment
+old originals. Live raw-Contents delivery of the candidate ZIP remains a deployment
 check; local tests mock HTTP and verify path, size/hash bounds and failure behavior.
+
+## Candidate verification versus private source reproducibility
+
+Publication no longer downloads, unpacks, CRC-checks, or rehashes the original
+Darwin Core bytes, in either original-artifact or retained mode. Previously acquire()
+required the upstream ZIP only for a redundant source integrity recheck; the existing
+publisher never consumed it. Its recovery decisions use the approved output assets,
+prior state hash and remote release readback, so the raw source is not required to
+recover a partial publication or a published-but-unadvertised candidate.
+
+The unchanged validated-taxonomy.zip includes the exact pack, descriptor, provenance,
+publication plan and second-build equality evidence. Its already-approved archive
+SHA-256, asset lengths/hashes, pinned preparation identity and recorded source SHA-256
+remain mandatory. All publication approval, immutable release, v1 preservation and
+atomic state/catalog safeguards are unchanged. This verifies the previously validated
+candidate; it is NOT a fresh reproduction or independent scientific revalidation.
+verification.json explicitly reports sourceBytes=not_reverified_during_publication.
+
+Public evidence must contain only the unchanged candidate ZIP and optional concise
+attribution/approved identity records. Do not upload pinned-upstream-source.zip to the
+evidence branch. Keep its original unchanged ZIP privately archived with source hash,
+retrieval metadata and builder/runtime pins for reproducibility. The existing local
+Documents evidence folder is not uploaded; independent private backup is recommended.
+No private-storage integration or new credential is needed for publication.
+
+Derived-pack redistribution is a separate assessment from mirroring the full source.
+The candidate contains taxon IDs, scientific/common names, rank and parent relationships;
+it excludes the full vernacular contributor/locality tables and original upstream EML.
+Keep attribution to iNaturalist and contributors, official source URL/date/hash and
+source rights context in the evidence notice/release notes. Do not label the pack CC0,
+MIT or otherwise relicense upstream material without an established basis. The embedded
+upstream statement about taxonomic facts is not an explicit worldwide licence; any
+remaining derived-pack rights decision should be documented separately. Removing raw
+source from public evidence avoids the full-archive redistribution issue; it does not
+itself resolve every derived-data licensing question. Do not change or re-zip the
+validated candidate to add a notice: use a separate notice/release description.

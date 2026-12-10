@@ -93,7 +93,9 @@ def acquire(backend, destination, approval, downloader=download, retained=None,
     else:
         verify_run(backend.request(f"/actions/runs/{approval['runId']}"), approval)
     destination.mkdir(parents=True, exist_ok=False)
-    for name, expected in approval['artifacts'].items():
+    # Publication verifies the approved output, not a new build from upstream bytes.
+    for name in ('validated-taxonomy',):
+        expected = approval['artifacts'][name]
         target = destination / (name + '.zip')
         if retained_commit is not None:
             retained_downloader(backend, retained_commit, name, target, expected)
@@ -109,12 +111,14 @@ def acquire(backend, destination, approval, downloader=download, retained=None,
         p.check(target.stat().st_size == expected['bytes'] and p.digest(target) == expected['sha256'], 'Artifact changed')
     work = destination / 'work'; work.mkdir()
     unpack(destination / 'validated-taxonomy.zip', work, EXPECTED_FILES)
-    source = destination / 'source'; source.mkdir()
-    unpack(destination / 'pinned-upstream-source.zip', source, {'source.zip'})
-    p.check(p.digest(source / 'source.zip') == approval['sourceSha256'], 'Upstream source changed')
-    p.validate_zip(source / 'source.zip')
     verify_prepared(work, approval)
     (destination / 'approval.json').write_bytes(p.canonical(approval))
+    (destination / 'verification.json').write_bytes(p.canonical({
+        'schema': 1, 'candidateIntegrity': 'verified_against_approved_hashes',
+        'preparationIdentity': 'reviewed_pinned_record' if retained is not None or retained_commit is not None else 'live_github_run',
+        'recordedSourceSha256': approval['sourceSha256'],
+        'sourceBytes': 'not_reverified_during_publication',
+    }))
     if 'runEvidenceSha256' in approval:
         shutil.copyfile(p.ROOT / 'evidence/preparation-run-48441764145.json', destination / 'preparation-run.json')
     return work
@@ -174,6 +178,6 @@ def main():
     if args.command == 'publish':
         plan = verify_prepared(work, approval)
         print(p.publish(work, PublicationBackend(backend.token, plan)))
-    else: print('Original approved artifacts and upstream source verified; no builder or publication invoked')
+    else: print('Approved candidate integrity and preparation identity verified; original source hash recorded, source bytes NOT reverified; no builder or publication invoked')
 
 if __name__ == '__main__': main()
