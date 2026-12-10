@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "measurementDate": "2026-12-09",
+  "host": "Windows; not a GitHub runner execution",
+  "source": {
+    "url": "https://www.inaturalist.org/taxa/inaturalist-taxonomy.dwca.zip",
+    "sha256": "e7901520bc36329dc3f8f24fb9175b729b832252576e8e619ce4cd28271b2961",
+    "lastModified": "2026-12-01T23:35:02Z",
+    "compressedBytes": 81561232,
+    "expandedBytes": 612737007,
+    "entries": 1220,
+    "taxaCsvBytes": 416779591
+  },
+  "builderCommit": "b0c1f2b79687c2167eab53137d1a56fa23f38694",
+  "python": "3.12.14",
+  "node": "24.20.0",
+  "measurement": {
+    "ExitCode": 0,
+    "ElapsedSeconds": 76.5830086,
+    "ParentPeakBytes": 31567872,
+    "ChildPeakBytes": 1236226048,
+    "AggregateSamplePeakBytes": 1260814336
+  },
+  "notes": "Windows process working sets; aggregate sampled every 500 ms, child lifetime peak sampled while alive. Linux time/RSS remains unverified.",
+  "outputs": {
+    "taxonCount": 7658,
+    "bothOutputSetsAndPlanBytes": 2661418,
+    "installedDependencyBytes": 705328445,
+    "trackedCheckoutBytes": 26360079
+  },
+  "result": "two byte-identical builds; actual Trace JSON validators and in-memory SQLite installer/readback/rollback passed"
+}
